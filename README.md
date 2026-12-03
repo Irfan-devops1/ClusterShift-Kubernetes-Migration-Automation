@@ -53,7 +53,21 @@ The application is deployed in both environments. Following the controlled cutov
 | Validation | kubectl, curl, PostgreSQL |
 | Version Control | Git, GitHub |
 
-## 3. Project Structure
+## 3. Installation Guide
+
+For complete step-by-step instructions to install, configure, deploy, and execute ClusterShift, refer to the **[Installation and Deployment Guide](INSTALLATION-GUIDE.md)**.
+
+The guide covers:
+
+- Prerequisites and tool installation
+- Source and target Kind cluster setup
+- Docker image build and deployment
+- PostgreSQL configuration
+- Kubernetes migration execution
+- Application access through localhost and EC2 public IP
+- Migration validation and report generation
+
+## 4. Project Structure
 
 ```text
 ClusterShift-Lab/
@@ -79,17 +93,19 @@ ClusterShift-Lab/
 │   ├── migrate-cluster.sh
 │   ├── pre-upgrade-check.sh
 │   ├── restore-database.sh
-│   └── validate-migration.sh
+│   ├── validate-migration.sh
+│   └── ...
 ├── reports/
 ├── screenshots/
 ├── .env.example
 ├── .gitignore
 ├── Dockerfile
 ├── docker-compose.yml
+├── INSTALLATION-GUIDE.md
 └── README.md
 ```
 
-## 4. Implementation Workflow
+## 5. Implementation Workflow
 
 ### Step 1 – Create and Verify Kubernetes Clusters
 
@@ -410,7 +426,7 @@ reports/migration-report-20261203-083049.md
 
 ![Migration Report Summary](screenshots/13-migration-report-3.png)
 
-## 5. Latest Migration Results
+## 6. Latest Migration Results
 
 The following results were verified in the latest successful migration report.
 
@@ -433,7 +449,7 @@ The following results were verified in the latest successful migration report.
 | Database Connectivity | Passed |
 | Overall Migration Status | SUCCESSFUL |
 
-## 6. Running the Project
+## 7. Running the Project
 
 ### Prerequisites
 
@@ -504,7 +520,7 @@ The validation and report scripts expect the target application to be accessible
 ./scripts/generate-migration-report.sh
 ```
 
-## 7. Important Implementation Notes and Limitations
+## 8. Important Implementation Notes and Limitations
 
 - This project demonstrates migration between two independent Kind clusters, not an in-place Kubernetes cluster upgrade.
 - Database transfer uses backup and restoration, not live replication.
@@ -514,7 +530,7 @@ The validation and report scripts expect the target application to be accessible
 - Rollback restores the source application workload if a migration failure occurs after source quiescence. It does not automatically reverse database changes already restored on the target.
 - Kind is used for this lab.
 
-## 8. Security Considerations
+## 9. Security Considerations
 
 - Database credentials are stored in a local `.env` file.
 - `.env` and database backup files are excluded from Git.
@@ -524,7 +540,7 @@ The validation and report scripts expect the target application to be accessible
 - Production environments should use appropriate secret management, encryption, and access controls.
 - Review Git history, screenshots, and configuration files for sensitive information before making the repository public.
 
-## 9. Author
+## 10. Author
 
 **Irfan Ahmad**  
 DevOps Engineer
