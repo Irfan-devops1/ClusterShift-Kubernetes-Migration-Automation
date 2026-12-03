@@ -477,4 +477,58 @@ chmod +x scripts/*.sh
 ### Run Assessment
 
 ```bash
-./scripts
+./scripts/pre-upgrade-check.sh
+```
+
+### Run API Deprecation Scan
+
+```bash
+./scripts/check-api-deprecations.sh
+```
+
+### Execute Migration
+
+Run the migration only when the source application is running and the target environment is in a clean migration-ready state.
+
+```bash
+./scripts/migrate-cluster.sh
+```
+
+### Validate and Generate Report
+
+The validation and report scripts expect the target application to be accessible through the configured local port-forward on port `5002`.
+
+```bash
+./scripts/validate-migration.sh
+
+./scripts/generate-migration-report.sh
+```
+
+## 7. Important Implementation Notes and Limitations
+
+- This project demonstrates migration between two independent Kind clusters, not an in-place Kubernetes cluster upgrade.
+- Database transfer uses backup and restoration, not live replication.
+- The application uses a controlled cutover, with the source application scaled down and the target application serving requests.
+- The implementation does not claim zero-downtime migration or production traffic switching.
+- Pluto checks known Kubernetes API deprecations in manifests; it does not guarantee complete API or runtime compatibility.
+- Rollback restores the source application workload if a migration failure occurs after source quiescence. It does not automatically reverse database changes already restored on the target.
+- Kind is used for this lab; this project does not claim an actual production EKS migration.
+
+## 8. Security Considerations
+
+- Database credentials are stored in a local `.env` file.
+- `.env` and database backup files are excluded from Git.
+- `.env.example` contains only a placeholder password.
+- Kubernetes database Secrets are created through an automation script.
+- Kubernetes Secrets are base64-encoded by default; base64 encoding alone is not encryption at rest.
+- Production environments should use appropriate secret management, encryption, and access controls.
+- Review Git history, screenshots, and configuration files for sensitive information before making the repository public.
+
+## 9. Author
+
+**Irfan Ahmad**  
+DevOps Engineer
+
+GitHub: [Irfan-devops1](https://github.com/Irfan-devops1)
+
+Project Repository: [ClusterShift – Kubernetes Cluster Upgrade & Migration Automation](https://github.com/Irfan-devops1/ClusterShift-Kubernetes-Migration-Automation)
