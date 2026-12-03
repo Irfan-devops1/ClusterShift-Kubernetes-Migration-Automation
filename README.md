@@ -1,70 +1,76 @@
 # ClusterShift – Kubernetes Cluster Upgrade & Migration Automation
 
-ClusterShift is a hands-on DevOps lab that automates application and PostgreSQL database migration between two independent Kubernetes clusters running different Kubernetes versions.
+A hands-on DevOps project demonstrating Kubernetes workload and database migration between two independent Kubernetes clusters running different Kubernetes versions.
 
-The project demonstrates pre-migration health checks, deprecated API detection, database backup and restoration, controlled application cutover, and post-migration validation.
+ClusterShift automates the migration workflow through shell scripts, Kubernetes manifests, PostgreSQL backup and restoration, API deprecation scanning, application validation, and automated migration reporting.
 
-## Architecture
+## Project Overview
 
-The lab uses two independent Kind clusters:
+The project demonstrates how an application and its PostgreSQL database can be migrated from an older Kubernetes environment to a separate environment running a newer Kubernetes version.
 
-| Component | Source Cluster | Target Cluster |
-|---|---|---|
-| Cluster Name | clustershift-source | clustershift-target |
-| Kubernetes Node Version | v1.36.4 | v1.37.0 |
-| Application Replicas | 0 after cutover | 2 |
-| PostgreSQL Replicas | 1 | 1 |
-| Namespace | clustershift | clustershift |
+**Source Environment**
+- Kubernetes: v1.36.4
+- Cluster: `clustershift-source`
+- Context: `kind-clustershift-source`
 
-### Migration Architecture
+**Target Environment**
+- Kubernetes: v1.37.0
+- Cluster: `clustershift-target`
+- Context: `kind-clustershift-target`
 
-- **Source Cluster:** Hosts the original Flask application and PostgreSQL database.
-- **Target Cluster:** Receives the restored database and application deployment.
-- **Application:** Flask application running with Gunicorn.
-- **Database:** PostgreSQL 16.
-- **Container Runtime:** Docker.
-- **Local Kubernetes Environment:** Kind.
+**Migration Approach:** Controlled cross-cluster migration using database backup and restoration, followed by application deployment and validation.
 
-## Technology Stack
+## 1. Project Architecture
 
-- AWS EC2
-- Ubuntu
-- Docker
-- Docker Compose
-- Kubernetes
-- Kind
-- kubectl
-- PostgreSQL
-- Python Flask
-- Gunicorn
-- Bash Scripting
-- Pluto
+The architecture consists of two independent Kubernetes clusters:
 
-## Project Structure
+- The source cluster hosts the original Flask application and PostgreSQL database.
+- The target cluster hosts the migrated application and restored PostgreSQL database.
+- Shell automation scripts perform assessment, backup, restoration, migration, validation, and reporting.
+- Pluto scans Kubernetes manifests for known deprecated APIs.
+
+![ClusterShift Project Architecture](screenshots/00-clustershift-project-architecture.png)
+
+### Live Application – Source to Target
+
+The application is deployed in both environments. Following the controlled cutover, the target cluster serves the application.
+
+![Live ClusterShift Application](screenshots/01-live-clustershift-application-source-to-target.png)
+
+## 2. Technology Stack
+
+| Category | Technology |
+|---|---|
+| Cloud | AWS EC2 |
+| Operating System | Ubuntu |
+| Containers | Docker |
+| Orchestration | Kubernetes |
+| Kubernetes Environment | Kind |
+| Database | PostgreSQL 16 |
+| Application | Python, Flask, Gunicorn |
+| API Deprecation Scanner | Pluto |
+| Automation | Bash Shell Scripting |
+| Validation | kubectl, curl, PostgreSQL |
+| Version Control | Git, GitHub |
+
+## 3. Project Structure
 
 ```text
 ClusterShift-Lab/
 ├── app/
-│   ├── Dockerfile
-│   ├── requirements.txt
 │   └── src/
 │       └── app.py
 ├── database/
-│   ├── Dockerfile
-│   ├── backups/
-│   └── init/
-│       └── 01-init.sql
+│   ├── init/
+│   │   └── 01-init.sql
+│   └── backups/
 ├── kubernetes/
 │   ├── source/
 │   │   ├── app.yaml
-│   │   ├── database.yaml
-│   │   └── namespace.yaml
+│   │   └── database.yaml
 │   └── target/
 │       ├── app.yaml
 │       └── database.yaml
-├── reports/
-│   └── migration-report-20261203-083049.md
-├── screenshots/
 ├── scripts/
 │   ├── backup-database.sh
 │   ├── check-api-deprecations.sh
@@ -74,264 +80,401 @@ ClusterShift-Lab/
 │   ├── pre-upgrade-check.sh
 │   ├── restore-database.sh
 │   └── validate-migration.sh
+├── reports/
+├── screenshots/
 ├── .env.example
 ├── .gitignore
+├── Dockerfile
 ├── docker-compose.yml
 └── README.md
 ```
 
-## Project Workflow
+## 4. Implementation Workflow
 
-### 1. Pre-Migration Assessment
+### Step 1 – Create and Verify Kubernetes Clusters
 
-The pre-upgrade assessment script checks:
+Created two separate Kind clusters with different Kubernetes versions to simulate a migration from an older environment to a newer environment.
+
+The source and target contexts are used independently so that commands and workloads can be managed in the correct cluster.
+
+**Verification commands:**
+
+```bash
+kind get clusters
+
+kubectl get nodes --context kind-clustershift-source
+
+kubectl get nodes --context kind-clustershift-target
+```
+
+**Expected environment:**
+
+| Cluster | Kubernetes Version |
+|---|---|
+| Source | v1.36.4 |
+| Target | v1.37.0 |
+
+**Screenshot – Kubernetes Cluster Versions**
+
+![Kubernetes Cluster Versions](screenshots/02-cluster-versions.png)
+
+### Step 2 – Pre-Migration Assessment
+
+Implemented `pre-upgrade-check.sh` to verify whether both clusters are in a suitable state before beginning migration.
+
+The script performs the following checks:
 
 - Source and target cluster connectivity.
 - Kubernetes node versions.
 - Node readiness.
-- Pod health.
+- Pod status and health.
 - Deployment readiness.
 - Persistent Volume Claim status.
-- Kubernetes API service status.
-- Deprecated API usage in Kubernetes manifests.
+- Kubernetes API service availability.
+- API deprecation scan integration.
 
-### 2. API Deprecation Detection
-
-Pluto scans the source and target Kubernetes manifests against the target Kubernetes version.
-
-The assessment identifies known deprecated or removed Kubernetes APIs in the scanned manifests.
-
-### 3. Database Backup
-
-The source PostgreSQL database is backed up using `pg_dump`.
-
-The generated SQL backup is used for restoration into the target cluster.
-
-### 4. Database Restoration
-
-The database backup is restored into PostgreSQL running in the target cluster.
-
-The restoration script checks whether the target database already contains migration records to prevent accidental overwriting.
-
-### 5. Application Migration
-
-The migration automation performs a controlled cutover:
-
-1. Checks source and target cluster readiness.
-2. Verifies the target database is ready and suitable for restoration.
-3. Scales down the source application.
-4. Creates a PostgreSQL backup.
-5. Restores database records into the target cluster.
-6. Deploys the application in the target cluster.
-7. Waits for the target application rollout.
-8. Starts a temporary port-forward for validation.
-9. Executes post-migration validation.
-
-### 6. Post-Migration Validation
-
-The validation script checks:
-
-- Source application is scaled down.
-- Target application has two ready replicas.
-- Source and target PostgreSQL databases are available.
-- Database record counts match.
-- Complete database record contents match.
-- Target application responds successfully.
-- Application health endpoint works.
-- Target database connectivity works.
-
-### 7. Migration Report
-
-A Markdown report is generated containing:
-
-- Migration details.
-- Kubernetes node versions.
-- Pre-upgrade assessment results.
-- Pluto scan results.
-- Workload status.
-- Database verification.
-- Application validation.
-- Backup information.
-- Final migration status.
-
-## Prerequisites
-
-Install or configure the following tools on the Ubuntu host:
-
-- Docker
-- Docker Compose
-- Kind
-- kubectl
-- Helm (if required for your environment)
-- Pluto
-- Git
-- curl
-
-You need two running Kind clusters configured with the contexts:
-
-```text
-kind-clustershift-source
-kind-clustershift-target
-```
-
-## Configuration
-
-Clone the repository:
-
-```bash
-git clone <YOUR-GITHUB-REPOSITORY-URL>
-cd ClusterShift-Lab
-```
-
-Create the local environment file:
-
-```bash
-cp .env.example .env
-vim .env
-```
-
-Set a secure PostgreSQL password:
-
-```env
-DB_PASSWORD=replace_with_a_secure_password
-```
-
-Create the Kubernetes database secrets:
-
-```bash
-chmod +x scripts/*.sh
-./scripts/create-db-secrets.sh
-```
-
-The `.env` file and SQL backups are excluded from Git through `.gitignore`.
-
-## Running the Migration
-
-First, verify that both clusters are available:
-
-```bash
-kind get clusters
-```
-
-Check their Kubernetes node versions:
-
-```bash
-kubectl get nodes --context kind-clustershift-source
-kubectl get nodes --context kind-clustershift-target
-```
-
-Run the pre-upgrade assessment:
+**Command:**
 
 ```bash
 ./scripts/pre-upgrade-check.sh
 ```
 
-Run the database backup independently when needed:
+**Latest assessment result:**
+
+- Passed checks: 16
+- Failed checks: 0
+- Warnings: 0
+
+**Screenshot – Pre-Migration Assessment**
+
+![Pre-Migration Assessment](screenshots/03-pre-upgrade-assessment.png)
+
+### Step 3 – Kubernetes API Deprecation Detection
+
+Integrated Pluto to scan Kubernetes manifests for deprecated and removed API versions against the target Kubernetes version.
+
+The automation scans both source and target manifest directories.
+
+This helps identify API compatibility issues that should be addressed before migration.
+
+**Command:**
+
+```bash
+./scripts/check-api-deprecations.sh
+```
+
+**Latest scan result:**
+
+- Source manifest scan: Passed
+- Target manifest scan: Passed
+- Warnings: 0
+- Failed scans: 0
+
+**Screenshot – Pluto API Deprecation Scan**
+
+![API Deprecation Detection](screenshots/04-api-deprecation-scan.png)
+
+### Step 4 – PostgreSQL Database Backup
+
+Implemented `backup-database.sh` to back up the PostgreSQL database running in the source cluster.
+
+The script:
+
+1. Checks source PostgreSQL deployment availability.
+2. Executes PostgreSQL `pg_dump`.
+3. Creates a timestamped SQL backup.
+4. Verifies that the backup file exists and is not empty.
+
+The generated backup is stored locally under `database/backups/`.
+
+**Command:**
 
 ```bash
 ./scripts/backup-database.sh
 ```
 
-Run the migration automation:
+Database backup files are excluded from Git to avoid committing database contents.
+
+**Screenshot – Database Backup**
+
+![PostgreSQL Database Backup](screenshots/05-database-backup.png)
+
+### Step 5 – Restore Database on Target Cluster
+
+Implemented `restore-database.sh` to restore the database backup into PostgreSQL running in the target cluster.
+
+The restoration process:
+
+1. Validates the backup file.
+2. Checks target PostgreSQL availability.
+3. Checks whether the target database already contains the migration table.
+4. Prevents restoration if existing target data could be overwritten.
+5. Restores the database using PostgreSQL `psql`.
+
+**Command:**
+
+```bash
+./scripts/restore-database.sh <backup-file>
+```
+
+Replace `<backup-file>` with the actual backup filename generated in the previous step.
+
+**Screenshot – Database Restoration**
+
+![PostgreSQL Database Restoration](screenshots/06-database-restoration.png)
+
+### Step 6 – Execute Controlled Application Migration
+
+Implemented `migrate-cluster.sh` to orchestrate the migration workflow.
+
+The script coordinates:
+
+1. Source and target cluster preflight checks.
+2. Source application readiness checks.
+3. Target PostgreSQL readiness checks.
+4. Source application scale-down.
+5. Source database backup.
+6. Target database restoration.
+7. Target application deployment.
+8. Application rollout verification.
+9. Target application endpoint validation.
+
+The migration follows a controlled cutover model: the source application is scaled down and the target application is brought online.
+
+**Command:**
 
 ```bash
 ./scripts/migrate-cluster.sh
 ```
 
-The migration script performs the backup, restoration, deployment, cutover, and validation workflow.
+**Screenshot – Migration Execution**
 
-## Manual Validation
+![Controlled Migration Execution](screenshots/07-migration-execution.png)
 
-Check the source cluster:
+### Step 7 – Verify Source and Target Workloads
+
+After migration, verified application and database workloads in both Kubernetes clusters.
+
+**Expected final state:**
+
+| Component | Source Cluster | Target Cluster |
+|---|---:|---:|
+| Application replicas | 0 | 2 |
+| PostgreSQL replicas | 1 | 1 |
+
+The source application remains scaled down, while the target application runs with two ready replicas.
+
+**Verification commands:**
 
 ```bash
 kubectl get pods -n clustershift \
   --context kind-clustershift-source
-```
 
-Check the target cluster:
-
-```bash
 kubectl get pods -n clustershift \
+  --context kind-clustershift-target
+
+kubectl get deployments,services -n clustershift \
   --context kind-clustershift-target
 ```
 
-Check the target application through its configured port-forward:
+**Screenshot – Source and Target Workload Status**
 
-```bash
-curl http://localhost:5002/
-curl http://localhost:5002/health
-curl http://localhost:5002/database
-```
+![Source and Target Workload Status](screenshots/08-source-target-workload-status.png)
 
-Run the validation script:
+**Additional Screenshot – Kubernetes Workloads and Services**
+
+![Kubernetes Workloads and Services](screenshots/14-cluster-workloads-and-services.png)
+
+### Step 8 – Verify Database Consistency
+
+Verified that the database records were successfully restored from the source PostgreSQL database to the target PostgreSQL database.
+
+The verification includes:
+
+- Comparing source and target record counts.
+- Comparing complete database record contents.
+- Checking record values and timestamps.
+- Confirming that the restored data matches the source data.
+
+**Latest verification result:**
+
+| Database | Records |
+|---|---:|
+| Source PostgreSQL | 2 |
+| Target PostgreSQL | 2 |
+| Record comparison | Passed |
+
+**Screenshot – Database Verification**
+
+![Database Record Verification](screenshots/09-database-verification.png)
+
+### Step 9 – Validate Migrated Application
+
+Implemented `validate-migration.sh` to validate the final application and database state after migration.
+
+The script checks:
+
+- Source application is scaled down.
+- Target application has two ready replicas.
+- Source and target database record counts match.
+- Database contents match.
+- Target application responds successfully.
+- Health endpoint returns a healthy status.
+- Database connectivity endpoint confirms the connection.
+
+**Command:**
 
 ```bash
 ./scripts/validate-migration.sh
 ```
 
-Generate a migration report:
+**Application endpoints verified:**
+
+| Endpoint | Validation |
+|---|---|
+| `/` | Application response |
+| `/health` | Health status |
+| `/database` | PostgreSQL connectivity |
+
+**Screenshot – Application Validation**
+
+![Application Validation](screenshots/10-application-validation.png)
+
+**Screenshot – Live Application Health Check**
+
+![Application Health Check](screenshots/15-live-health-check.png)
+
+**Screenshot – Live Database Connectivity**
+
+![Database Connectivity Check](screenshots/16-live-database-check.png)
+
+### Step 10 – Verify Persistent Volumes
+
+Verified Persistent Volume and Persistent Volume Claim resources associated with the database workloads.
+
+This confirms the storage resources used by the database deployments are present and their claim status can be inspected.
+
+**Verification command:**
+
+```bash
+kubectl get pv
+
+kubectl get pvc -n clustershift \
+  --context kind-clustershift-source
+
+kubectl get pvc -n clustershift \
+  --context kind-clustershift-target
+```
+
+**Screenshot – Persistent Volume Verification**
+
+![Persistent Volume Verification](screenshots/17-persistent-volumes.png)
+
+### Step 11 – Generate Automated Migration Report
+
+Implemented `generate-migration-report.sh` to produce a Markdown report containing the migration execution and verification results.
+
+The report includes:
+
+- Migration metadata.
+- Source and target Kubernetes versions.
+- Pre-migration assessment results.
+- API deprecation scan results.
+- Source and target workload status.
+- Database record comparison.
+- Target application validation.
+- Backup information.
+- Overall migration result.
+
+**Command:**
 
 ```bash
 ./scripts/generate-migration-report.sh
 ```
 
-## Latest Migration Results
+**Generated report:**
 
-The latest successful migration report is available at:
+```text
+reports/migration-report-20261203-083049.md
+```
 
-`reports/migration-report-20261203-083049.md`
+**Screenshot – Migration Report Overview**
 
-| Assessment | Result |
+![Migration Report Overview](screenshots/11-migration-report-1.png)
+
+**Screenshot – Assessment and Workload Results**
+
+![Migration Report Assessment](screenshots/12-migration-report-2.png)
+
+**Screenshot – Validation and Final Summary**
+
+![Migration Report Summary](screenshots/13-migration-report-3.png)
+
+## 5. Latest Migration Results
+
+The following results were verified in the latest successful migration report.
+
+| Validation | Result |
 |---|---|
-| Source Kubernetes Node Version | v1.36.4 |
-| Target Kubernetes Node Version | v1.37.0 |
-| Pre-Upgrade Checks Passed | 16 |
-| Pre-Upgrade Checks Failed | 0 |
-| Pluto Manifest Scans Passed | 2 |
-| Pluto Warnings | 0 |
-| Source Application Ready Replicas | 0 |
-| Target Application Ready Replicas | 2 |
+| Source Kubernetes Version | v1.36.4 |
+| Target Kubernetes Version | v1.37.0 |
+| Pre-Migration Checks | 16 Passed |
+| Failed Assessment Checks | 0 |
+| API Deprecation Scans | 2 Passed |
+| API Scan Warnings | 0 |
+| Source Application Replicas | 0 |
+| Target Application Replicas | 2 |
+| Source PostgreSQL Replicas | 1 |
+| Target PostgreSQL Replicas | 1 |
 | Source Database Records | 2 |
 | Target Database Records | 2 |
-| Complete Database Records Match | Yes |
-| Target Application Validation | Passed |
-| Target Database Connectivity | Passed |
-| Migration Status | SUCCESSFUL |
+| Database Content Comparison | Passed |
+| Application Health Check | Passed |
+| Database Connectivity | Passed |
+| Overall Migration Status | SUCCESSFUL |
 
-## Screenshots
+## 6. Running the Project
 
-Project screenshots will be added to the `screenshots/` directory to demonstrate:
+### Prerequisites
 
-- Source and target Kind clusters.
-- Kubernetes node versions.
-- Pre-upgrade assessment.
-- Pluto API deprecation scans.
-- Database backup and restoration.
-- Migration execution.
-- Post-migration validation.
-- Target application responses.
-- Generated migration report.
+Install and configure:
 
-## Important Implementation Notes
+- Docker
+- Kind
+- kubectl
+- Helm (if required by your environment)
+- Python application dependencies
+- Pluto
+- Git
+- Two Kubernetes clusters configured with the expected contexts
 
-- This project demonstrates migration between two independent Kind clusters, not an in-place Kubernetes upgrade.
-- The source application is scaled down during the controlled cutover; this is not a zero-downtime migration.
-- Database backup and restoration are used rather than live database replication.
-- Pluto checks known deprecated APIs in the scanned manifests; it does not guarantee complete Kubernetes API compatibility.
-- The project is a hands-on migration lab and is not presented as a production-ready migration platform.
-- The migration rollback preserves restored target database data; it does not reverse database restoration.
+### Clone the Repository
 
-## Security
+```bash
+git clone https://github.com/Irfan-devops1/ClusterShift-Kubernetes-Migration-Automation.git
 
-- PostgreSQL credentials are provided through a local `.env` file.
-- Kubernetes database Secrets are created by `scripts/create-db-secrets.sh`.
-- Environment files and SQL backups are excluded from Git.
-- Use secure credentials in your own environment.
-- Kubernetes Secrets are not automatically encrypted merely because they are stored as Secret resources.
+cd ClusterShift-Kubernetes-Migration-Automation
+```
 
-## Author
+### Configure Database Credentials
 
-**Irfan Ahmad**
+```bash
+cp .env.example .env
 
-GitHub: [Irfan-devops1](https://github.com/Irfan-devops1)
+vim .env
+```
+
+Set a secure database password in the `.env` file.
+
+### Create Kubernetes Database Secrets
+
+```bash
+chmod +x scripts/*.sh
+
+./scripts/create-db-secrets.sh
+```
+
+### Run Assessment
+
+```bash
+./scripts
