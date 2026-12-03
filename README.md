@@ -512,7 +512,7 @@ The validation and report scripts expect the target application to be accessible
 - The implementation does not claim zero-downtime migration or production traffic switching.
 - Pluto checks known Kubernetes API deprecations in manifests; it does not guarantee complete API or runtime compatibility.
 - Rollback restores the source application workload if a migration failure occurs after source quiescence. It does not automatically reverse database changes already restored on the target.
-- Kind is used for this lab; this project does not claim an actual production EKS migration.
+- Kind is used for this lab.
 
 ## 8. Security Considerations
 
